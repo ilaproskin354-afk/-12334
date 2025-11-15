@@ -1,0 +1,39 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Админ — Расписание</title><link rel="stylesheet" href="style.css"><link rel="icon" href="favicon.png"></head><body>
+<header class="header"><div class="title">Админ-панель — Расписание</div><div id="timebox"></div></header>
+<main class="container admin-wrap">
+  <div class="controls">
+    <select id="classSelect" class="select-class"></select>
+    <button id="loadBtn" class="btn">Загрузить</button>
+    <button id="saveBtn" class="btn ghost">Сохранить</button>
+    <div style="margin-left:auto"><button id="btnOpenLogin" class="btn">Войти</button><button id="btnLogout" class="btn ghost" style="display:none">Выйти</button></div>
+  </div>
+  <div id="adminBoard"></div>
+</main>
+
+<div id="modalLogin" class="modal hidden"><div class="modal-inner"><h3>Вход администратора</h3><input id="adminNick" placeholder="Ник"><input id="adminPass" placeholder="Пароль" type="password"><div class="modal-actions"><button id="doLogin" class="btn">Войти</button><button id="closeLogin" class="btn ghost">Отмена</button></div></div></div>
+
+<div id="modalEdit" class="modal hidden"><div class="modal-inner"><h3>Редактировать урок</h3><div class="small">День: <span id="editDay"></span> · Позиция: <span id="editIndex"></span></div><input id="editInput"><div class="modal-actions"><button id="saveEdit" class="btn">Сохранить</button><button id="cancelEdit" class="btn ghost">Отмена</button></div></div></div>
+
+<div id="toast" class="toast"></div>
+<script>
+const ADMIN_NICK = "admin";
+const ADMIN_PASS = "1234";
+let currentClassKey = null;
+function populateClasses(){ const sel = document.getElementById('classSelect'); sel.innerHTML=''; const classes = ["5а", "6а", "7а", "8а", "9а", "10г", "11г", "5б", "6б", "7б", "8б", "9б", "10ит", "11ит", "5в", "6в", "7в", "8в", "9в", "10сз", "11сз", "5г", "6г", "7г", "8г", "9г", "10фм", "11фм", "5д", "6д", "7д", "8ит", "9ит", "5е", "6е", "7е", "8фм", "9фм", "5и", "6и", "7и"]; classes.forEach(c=>{ const opt=document.createElement('option'); opt.value=c; opt.textContent=c; sel.appendChild(opt); }); }
+function weekKeyForClass(cls){ return 'sched_' + cls; }
+function loadSchedule(cls){ const key = weekKeyForClass(cls); const raw = localStorage.getItem(key); if(raw) return JSON.parse(raw); const template = {"Понедельник": ["Математика", "Русский", "Литература", "История", "География", "Физкультура"], "Вторник": ["Английский", "Химия", "Алгебра", "Русский", "Биология", "Информатика"], "Среда": ["ОБЖ", "История", "Физика", "Алгебра", "География", "Литература"], "Четверг": ["Русский", "Математика", "Технология", "Английский", "Физкультура", "Химия"], "Пятница": ["Информатика", "Алгебра", "Физика", "История", "Биология", "Литература"], "Суббота": ["—", "—", "—", "—", "—", "—"]}; localStorage.setItem(key, JSON.stringify(template)); return template; }
+function renderAdminBoard(data){ const board = document.getElementById('adminBoard'); board.innerHTML=''; for(const d in data){ const card=document.createElement('div'); card.className='day-card'; let html='<h3>'+d+'</h3><ul class="lessons">'; data[d].forEach(function(ls,i){ html += '<li class="lesson">'+(i+1)+'. <span>'+ls+'</span> <button data-day="'+d+'" data-i="'+i+'" class="btn" data-act="edit">✏️</button> <button data-day="'+d+'" data-i="'+i+'" class="btn ghost" data-act="strike">✔️</button> <button data-day="'+d+'" data-i="'+i+'" class="btn ghost" data-act="del">🗑️</button>'; }); html += '</ul>'; html += '<div class="add-lesson"><input placeholder="Новый урок" id="add_'+d+'"><button data-day="'+d+'" class="btn" data-act="add">+ Добавить</button></div>'; card.innerHTML = html; board.appendChild(card); } }
+function toast(msg){ const t=document.getElementById('toast'); const el=document.createElement('div'); el.className='item'; el.textContent=msg; t.appendChild(el); setTimeout(()=>el.remove(),2500); }
+function openLogin(){ document.getElementById('modalLogin').classList.remove('hidden'); }
+function closeLogin(){ document.getElementById('modalLogin').classList.add('hidden'); }
+function doLogin(){ const n=document.getElementById('adminNick').value.trim(); const p=document.getElementById('adminPass').value; if(n===ADMIN_NICK && p===ADMIN_PASS){ document.getElementById('btnOpenLogin').style.display='none'; document.getElementById('btnLogout').style.display='inline-block'; closeLogin(); toast('Админ вошёл'); } else alert('Неверный логин или пароль'); }
+function saveCurrent(data){ if(!currentClassKey) return; localStorage.setItem(currentClassKey, JSON.stringify(data)); toast('Сохранено'); }
+function attachAdminHandlers(){ document.getElementById('adminBoard').addEventListener('click', function(e){ const act = e.target.dataset.act; if(!act) return; const day = e.target.dataset.day; const idx = parseInt(e.target.dataset.i); const data = loadSchedule(document.getElementById('classSelect').value); if(act==='edit'){ document.getElementById('editDay').textContent=day; document.getElementById('editIndex').textContent=idx+1; document.getElementById('editInput').value = data[day][idx].replace(/^~~/,''); document.getElementById('modalEdit').classList.remove('hidden'); document.getElementById('saveEdit').dataset.day=day; document.getElementById('saveEdit').dataset.i=idx; } if(act==='strike'){ data[day][idx] = data[day][idx].startsWith('~~')? data[day][idx].slice(2) : '~~'+data[day][idx]; renderAdminBoard(data); } if(act==='del'){ if(confirm('Удалить урок?')){ data[day].splice(idx,1); renderAdminBoard(data); } } if(act==='add'){ const inp = document.getElementById('add_'+day); const v = inp.value.trim(); if(v){ data[day].push(v); inp.value=''; renderAdminBoard(data); } } document.getElementById('saveBtn').onclick = ()=> saveCurrent(data); }); }
+function saveEdit(){ const day = this.dataset.day; const idx = parseInt(this.dataset.i); const val = document.getElementById('editInput').value.trim(); if(!val) return; const cls = document.getElementById('classSelect').value; const key = weekKeyForClass(cls); const data = JSON.parse(localStorage.getItem(key)); data[day][idx] = val; localStorage.setItem(key, JSON.stringify(data)); document.getElementById('modalEdit').classList.add('hidden'); renderAdminBoard(data); toast('Урок сохранён'); }
+function updateTime(){ const now=new Date(); document.getElementById('timebox').textContent = now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
+document.getElementById('btnOpenLogin')?.addEventListener('click', openLogin); document.getElementById('closeLogin')?.addEventListener('click', closeLogin); document.getElementById('doLogin')?.addEventListener('click', doLogin); document.getElementById('saveEdit')?.addEventListener('click', saveEdit);
+document.getElementById('loadBtn')?.addEventListener('click', function(){ const cls = document.getElementById('classSelect').value; currentClassKey = weekKeyForClass(cls); const data = loadSchedule(cls); renderAdminBoard(data); attachAdminHandlers(); toast('Загружено для '+cls); });
+document.getElementById('classSelect')?.addEventListener('change', function(){ document.getElementById('loadBtn').click(); });
+populateClasses(); updateTime(); setInterval(updateTime,1000);
+</script>
+</body></html>

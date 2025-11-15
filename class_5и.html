@@ -1,0 +1,11 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>5и — Расписание</title><link rel="stylesheet" href="style.css"><link rel="icon" href="favicon.png"></head><body>
+<header class="header"><button onclick="location.href='index.html'" style="background:#fff;border:none;padding:6px 10px;border-radius:6px;cursor:pointer">← Назад</button><div class="title">5и — Расписание</div><div id="timebox"></div></header>
+<main class="container"><div id="board"></div></main><footer class="footer">Обновлено <span id="updated">--</span></footer>
+<script>
+const CLASS_KEY = "sched_5и";
+const defaultTemplate = {"Понедельник": ["Математика", "Русский", "Литература", "История", "География", "Физкультура"], "Вторник": ["Английский", "Химия", "Алгебра", "Русский", "Биология", "Информатика"], "Среда": ["ОБЖ", "История", "Физика", "Алгебра", "География", "Литература"], "Четверг": ["Русский", "Математика", "Технология", "Английский", "Физкультура", "Химия"], "Пятница": ["Информатика", "Алгебра", "Физика", "История", "Биология", "Литература"], "Суббота": ["—", "—", "—", "—", "—", "—"]};
+function load(){const raw=localStorage.getItem(CLASS_KEY); if(raw) return JSON.parse(raw); localStorage.setItem(CLASS_KEY, JSON.stringify(defaultTemplate)); return defaultTemplate;}
+function render(){const data=load(); const board=document.getElementById('board'); board.innerHTML=''; for(const d in data){ const card=document.createElement('div'); card.className='day-card'; let html='<h3>'+d+'</h3><ul class="lessons">'; data[d].forEach(function(ls,i){ html += '<li class="lesson">'+(i+1)+'. '+ls+'</li>'; }); html += '</ul>'; card.innerHTML=html; board.appendChild(card);} document.getElementById('updated').textContent = new Date().toLocaleString();}
+function update(){const now=new Date(); document.getElementById('timebox').textContent = now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
+render(); update(); setInterval(update,1000);
+</script></body></html>
